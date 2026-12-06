@@ -40,7 +40,7 @@ jobs:
       - name: Build the project
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-        run: npm run build
+        run: npm run build:pages
 
       - name: Deploy to GitHub Pages
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
