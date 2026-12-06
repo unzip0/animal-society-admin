@@ -123,7 +123,8 @@
         required: true
       }
     },
-    setup(props) {
+    emits: ['created'],
+    setup(props, { emit }) {
         const isLoading = ref(false);
         const form = ref(null);
         const alertStore = useAlertStore();
@@ -171,6 +172,7 @@
 
             createAnimal(animal.value, file.value, isLoading).then(() => {
                 close();
+                emit('created');
                 showAlert(
                     'Create success',
                     'Animal have been created',

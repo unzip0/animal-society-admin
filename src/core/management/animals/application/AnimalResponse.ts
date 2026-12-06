@@ -1,7 +1,13 @@
 import { Response } from "../../../shared/domain/response/Response";
-import { Animal } from "../domain/Animal";
 
 export interface AnimalResponse extends Response
 {
-    data: Animal[];
+    data: {
+        id: string;
+        name: string;
+        species_id: string;
+        race_id: string;
+        age: number;
+        available: boolean;
+    }[];
 }

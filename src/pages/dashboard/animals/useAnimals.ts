@@ -1,10 +1,19 @@
 
-import { Ref, onMounted, ref } from "vue";
+import { Ref, computed, ref } from "vue";
 import { useAnimalStore } from "@/stores/animal/animalStore";
 import { Animal } from "@/core/management/animals/domain/Animal";
+import { AnimalRace } from "@/core/management/animalRaces/domain/AnimalRace";
+import { AnimalSpecies } from "@/core/management/animalSpecies/domain/AnimalSpecies";
 
-export function useAnimals(loading, species, races) {
-    const animals: Ref<Animal[]> = ref([]);
+type CatalogEntry = { id: string; name: string };
+
+function catalogName(entries: unknown, id: string): string {
+    return (entries as CatalogEntry[]).find((entry) => entry.id === id)?.name ?? id;
+}
+
+export function useAnimals(loading: Ref<boolean>, species: Ref<AnimalSpecies[]>, races: Ref<AnimalRace[]>) {
+    const records = ref<Animal[]>([]);
+    let latestRequest = 0;
     const store = useAnimalStore();
     const headers: Array<object> = [
         { title: 'Name', align: 'start', key: 'name'},
@@ -15,22 +24,35 @@ export function useAnimals(loading, species, races) {
         { title: 'Actions', key: 'actions', sortable: false, }
     ];
 
-    onMounted(async() => {
-        loading.value = true;
-        const getAnimalsResponse = await store.fetchAnimals();
-        animals.value = getAnimalsResponse.animals;
-        /**
-         * @todo refactor: get species name and race name from api when finding animal
-         */
-        animals.value.forEach((animal) => {
-            animal.species_id = species.value.find(species => species.id === animal.species_id).name;
-            animal.race_id = races.value.find(race => race.id === animal.race_id).name;
-            animal.available = animal.available ? 'Yes' : 'No';
-        })
-        loading.value = false;
-    });
+    const animals = computed(() => records.value.map((animal) => ({
+        id: animal.getId(),
+        name: animal.getName(),
+        species_id: catalogName(species.value, animal.getSpeciesId()),
+        race_id: catalogName(races.value, animal.getRaceId()),
+        age: animal.getAge(),
+        available: animal.getAvailable() ? 'Yes' : 'No',
+    })));
 
-    return { headers, animals };
+    async function reloadAnimals() {
+        const request = ++latestRequest;
+        loading.value = true;
+        try {
+            const response = await store.fetchAnimals();
+            if (request === latestRequest) {
+                records.value = response.animals;
+            }
+        } finally {
+            if (request === latestRequest) {
+                loading.value = false;
+            }
+        }
+    }
+
+    function removeAnimal(id: string) {
+        records.value = records.value.filter((animal) => animal.getId() !== id);
+    }
+
+    return { headers, animals, reloadAnimals, removeAnimal };
 }
 
 export async function deleteAnimal(id: string) {

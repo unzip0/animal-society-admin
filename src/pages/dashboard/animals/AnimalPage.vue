@@ -7,14 +7,18 @@
             loading-text="Loading... Please wait"
         >
         <template v-slot:top>
-            <CreateAnimalComponent :species="animalSpecies" :races="animalRaces"></CreateAnimalComponent>
+            <CreateAnimalComponent
+                :species="animalSpecies"
+                :races="animalRaces"
+                @created="refreshAfterCreate"
+            />
             <v-dialog v-model="dialogDelete" max-width="500px">
                 <v-card>
                     <v-card-title class="text-h6">Are you sure you want to delete this animal?</v-card-title>
                     <v-card-actions>
                     <v-spacer></v-spacer>
                     <v-btn color="blue-darken-1" variant="text" @click="close">Cancel</v-btn>
-                    <v-btn :loading="isDeleting" color="blue-darken-1" variant="text" @click="deleteConfirm(currentAnimalIndex)">Delete</v-btn>
+                    <v-btn :loading="isDeleting" color="blue-darken-1" variant="text" @click="deleteConfirm()">Delete</v-btn>
                     <v-spacer></v-spacer>
                     </v-card-actions>
                 </v-card>
@@ -37,14 +41,13 @@
 </template>
 
 <script lang="ts">
-    import { ref, defineComponent } from 'vue';
+    import { ref, defineComponent, onMounted } from 'vue';
     import { useAnimals, deleteAnimal } from './useAnimals';
     import { useAnimalSpecies } from './useAnimalSpecies';
     import { useAnimalRaces } from './useAnimalRaces';
     import { useAlertStore } from '../../../stores/shared/alertStore';
     import { showAlert } from '../../../core/shared/domain/alert/alertHelper';
     import CreateAnimalComponent from '../../../components/dashboard/animals/CreateAnimalComponent.vue';
-    import { Animal } from '../../../core/management/animals/domain/Animal';
 
 
     export default defineComponent({
@@ -57,26 +60,46 @@
             const isDeleting = ref(false);
             const { animalSpecies } = useAnimalSpecies();
             const { animalRaces } = useAnimalRaces();
-            const { headers, animals } = useAnimals(isLoading, animalSpecies, animalRaces);
+            const { headers, animals, reloadAnimals, removeAnimal } = useAnimals(isLoading, animalSpecies, animalRaces);
             const dialogDelete = ref(false);
-            const currentAnimalIndex = ref(-1);
+            const currentAnimalId = ref<string | null>(null);
+            type AnimalRow = typeof animals.value[number];
 
-            const updateAnimalAction = (animal: Animal) => {
+            async function refreshAnimals(errorMessage: string) {
+                try {
+                    await reloadAnimals();
+                } catch {
+                    showAlert('Could not load animals', errorMessage, 'mdi-alert', 'red-lighten-4');
+                }
+            }
+
+            onMounted(() => refreshAnimals('Reload the page to try again.'));
+
+            function refreshAfterCreate() {
+                return refreshAnimals('The animal was saved. Reload the page to update the list.');
+            }
+
+            const updateAnimalAction = (animal: AnimalRow) => {
                 console.log(animal);
             };
-            const deleteAnimalAction = (animal: Animal) => {
+            const deleteAnimalAction = (animal: AnimalRow) => {
                 dialogDelete.value = true;
-                currentAnimalIndex.value = animals.value.indexOf(animal);
+                currentAnimalId.value = animal.id;
             };
 
             const close = () => {
                 dialogDelete.value = false;
+                currentAnimalId.value = null;
             };
 
-            const deleteConfirm = async(currentAnimalIndex: number) => {
+            const deleteConfirm = async () => {
+                const id = currentAnimalId.value;
+                if (id === null) {
+                    return;
+                }
                 isDeleting.value = true;
-                await deleteAnimal(animals.value[currentAnimalIndex].id).then(() => {
-                    animals.value.splice(currentAnimalIndex, 1)
+                await deleteAnimal(id).then(() => {
+                    removeAnimal(id);
                 }).catch((error) => {
                     showAlert(
                     'Delete failed',
@@ -103,7 +126,7 @@
                 deleteAnimalAction,
                 dialogDelete,
                 deleteConfirm,
-                currentAnimalIndex,
+                refreshAfterCreate,
             };
         },
     });
