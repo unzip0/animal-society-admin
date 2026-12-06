@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:pages": "npm run build -- --mode pages --base=/animal-society-admin/",
     "preview": "vite preview"
   },
   "dependencies": {
