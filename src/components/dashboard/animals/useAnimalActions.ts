@@ -16,10 +16,11 @@ export async function createAnimal(animalData: object, uploadedFile: File|null, 
 
     const animalService = new AnimalService();
     loading.value = true;
-    const createdAnimalResponse = await animalService.createAnimal(animal, uploadedFile as File);
-    loading.value = false;
-
-    return createdAnimalResponse;
+    try {
+        return await animalService.createAnimal(animal, uploadedFile as File);
+    } finally {
+        loading.value = false;
+    }
 }
 
 export function filterRacesBySpecies(species_id: string|null, races: []): AnimalRace[] {

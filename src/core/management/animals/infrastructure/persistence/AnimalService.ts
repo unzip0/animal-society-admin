@@ -6,13 +6,15 @@ import { ApiResponse } from "../../../../shared/infrastructure/response/ApiRespo
 export class AnimalService implements AnimalRepository
 {
     async getAssociationAnimals(): Promise<Animal[]> {
-        return await getAssociationAnimals()
-            .then(function (response) {
-                return response.data.data;
-            })
-            .catch(function (error) {
-                return [];
-            });
+        const response = await getAssociationAnimals();
+        return response.data.data.map((animal) => new Animal(
+            animal.id,
+            animal.name,
+            animal.species_id,
+            animal.race_id,
+            animal.age,
+            animal.available,
+        ));
     }
 
     async createAnimal(animal: Animal, file: File): Promise<ApiResponse> {
